@@ -1,7 +1,7 @@
 name: Build Polaris Obfuscator
 
 on:
-  workflow_dispatch:  # 手动触发
+  workflow_dispatch:
 
 jobs:
   build:
@@ -20,7 +20,7 @@ jobs:
 
       - name: Build Polaris
         run: |
-          cd Polaris-Obfuscator
+          cd Polaris-Obfuscator/src
           mkdir build && cd build
           cmake -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
@@ -35,9 +35,9 @@ jobs:
       - name: Package Polaris Artifact
         run: |
           mkdir -p Polaris-toolchain/bin
-          cp Polaris-Obfuscator/build/bin/clang Polaris-toolchain/bin/
-          cp Polaris-Obfuscator/build/bin/clang++ Polaris-toolchain/bin/
-          cp Polaris-Obfuscator/build/bin/clang-cl Polaris-toolchain/bin/
+          cp Polaris-Obfuscator/src/build/bin/clang      Polaris-toolchain/bin/
+          cp Polaris-Obfuscator/src/build/bin/clang++    Polaris-toolchain/bin/
+          cp Polaris-Obfuscator/src/build/bin/clang-cl   Polaris-toolchain/bin/
           tar -czf polaris-toolchain.tar.gz Polaris-toolchain
 
       - name: Upload Polaris Artifact
