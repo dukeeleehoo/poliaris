@@ -48,6 +48,8 @@ jobs:
             -DCMAKE_C_COMPILER=clang `
             -DCMAKE_CXX_COMPILER=clang++ `
             -DCMAKE_SYSTEM_NAME=Windows `
+            -DLLVM_HOST_TRIPLE="x86_64-pc-windows-msvc" `
+            -DLLVM_TARGET_TRIPLE="x86_64-pc-windows-msvc" `
             -DHAVE_CXX_ATOMICS_WITHOUT_LIB=TRUE `
             -DHAVE_CXX_ATOMICS64_WITHOUT_LIB=TRUE `
             ..\llvm
