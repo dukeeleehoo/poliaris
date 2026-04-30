@@ -9,13 +9,18 @@ jobs:
     env:
       LLVM_VERSION: 16.0.6
     steps:
-      - name: Install Build Tools
+      - name: Install Build Tools and LLVM
         run: |
-          choco install ninja cmake --installargs 'ADD_CMAKE_TO_PATH=System' -y
-          # Install LLVM 16.0.6 (official release)
-          curl -L -o "${{ runner.temp }}/LLVM.exe" "https://github.com/llvm/llvm-project/releases/download/llvmorg-${{ env.LLVM_VERSION }}/LLVM-${{ env.LLVM_VERSION }}-win64.exe"
-          Start-Process -Wait -FilePath "${{ runner.temp }}/LLVM.exe" -ArgumentList "/S","/D=C:\Program Files\LLVM"
+          choco install ninja cmake -y --no-progress
+          curl -L -o "${{ runner.temp }}\LLVM.exe" "https://github.com/llvm/llvm-project/releases/download/llvmorg-${{ env.LLVM_VERSION }}/LLVM-${{ env.LLVM_VERSION }}-win64.exe"
+          Start-Process -Wait -FilePath "${{ runner.temp }}\LLVM.exe" -ArgumentList "/S","/D=C:\Program Files\LLVM"
           echo "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+        shell: powershell
+
+      - name: Setup MSVC Developer Command Prompt
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
 
       - name: Checkout Polaris Source
         uses: actions/checkout@v4
@@ -31,13 +36,13 @@ jobs:
           cmake -G Ninja `
             -DCMAKE_BUILD_TYPE=Release `
             -DLLVM_ENABLE_ASSERTIONS=Off `
-            -DLLVM_ENABLE_PROJECTS="clang" `
+            -DLLVM_ENABLE_PROJECTS="clang;lld" `
             -DLLVM_TARGETS_TO_BUILD="X86" `
             -DCMAKE_C_COMPILER=clang-cl `
             -DCMAKE_CXX_COMPILER=clang-cl `
             -DCMAKE_LINKER=lld-link `
             ..\llvm
-          ninja clang
+          ninja clang lld
 
       - name: Package Artifact
         run: |
@@ -45,6 +50,7 @@ jobs:
           copy Polaris-Obfuscator\src\build\bin\clang.exe Polaris-toolchain\bin\clang.exe
           copy Polaris-Obfuscator\src\build\bin\clang++.exe Polaris-toolchain\bin\clang++.exe
           copy Polaris-Obfuscator\src\build\bin\clang-cl.exe Polaris-toolchain\bin\clang-cl.exe
+          copy Polaris-Obfuscator\src\build\bin\lld.exe Polaris-toolchain\bin\lld.exe
           7z a polaris-toolchain.zip Polaris-toolchain
 
       - name: Upload Artifact
