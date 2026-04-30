@@ -10,22 +10,24 @@ jobs:
       LLVM_VERSION: 16.0.6
     steps:
       - name: Install Build Tools and LLVM
+        shell: powershell
         run: |
-          # 安装 Ninja 和 CMake (忽略重复安装警告)
+          # 1. 安装 Ninja 和 CMake
           choco install ninja cmake -y --no-progress --ignore-checksums
-          refreshenv
 
-          # 下载 LLVM 16.0.6 安装包
+          # 2. 下载 LLVM 16.0.6 安装包
           $url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-$env:LLVM_VERSION/LLVM-$env:LLVM_VERSION-win64.exe"
           $output = "$env:RUNNER_TEMP\LLVM.exe"
           Invoke-WebRequest -Uri $url -OutFile $output
 
-          # 静默安装到 C:\Program Files\LLVM
+          # 3. 静默安装到 C:\Program Files\LLVM
           Start-Process -Wait -FilePath $output -ArgumentList "/S","/D=C:\Program Files\LLVM"
 
-          # 将 LLVM bin 目录永久添加到 PATH
+          # 4. 将 LLVM bin 目录添加到 PATH（永久 + 当前会话）
           "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-        shell: powershell
+          $env:Path = "C:\Program Files\LLVM\bin;" + `
+            [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" + `
+            [System.Environment]::GetEnvironmentVariable("Path","User")
 
       - name: Checkout Polaris Source
         uses: actions/checkout@v4
@@ -45,8 +47,9 @@ jobs:
             -DLLVM_TARGETS_TO_BUILD="X86" `
             -DCMAKE_C_COMPILER=clang `
             -DCMAKE_CXX_COMPILER=clang++ `
-            -DCMAKE_LINKER=lld-link `
             -DCMAKE_SYSTEM_NAME=Windows `
+            -DHAVE_CXX_ATOMICS_WITHOUT_LIB=TRUE `
+            -DHAVE_CXX_ATOMICS64_WITHOUT_LIB=TRUE `
             ..\llvm
           ninja clang lld
 
