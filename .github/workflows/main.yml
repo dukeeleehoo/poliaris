@@ -1,16 +1,21 @@
-name: Build Polaris Obfuscator
+name: Build Polaris Obfuscator (Windows)
 
 on:
   workflow_dispatch:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: windows-latest
+    env:
+      LLVM_VERSION: 16.0.6
     steps:
-      - name: Install Dependencies
+      - name: Install Build Tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ninja-build cmake git lld clang
+          choco install ninja cmake --installargs 'ADD_CMAKE_TO_PATH=System' -y
+          # Install LLVM 16.0.6 (official release)
+          curl -L -o "${{ runner.temp }}/LLVM.exe" "https://github.com/llvm/llvm-project/releases/download/llvmorg-${{ env.LLVM_VERSION }}/LLVM-${{ env.LLVM_VERSION }}-win64.exe"
+          Start-Process -Wait -FilePath "${{ runner.temp }}/LLVM.exe" -ArgumentList "/S","/D=C:\Program Files\LLVM"
+          echo "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Checkout Polaris Source
         uses: actions/checkout@v4
@@ -19,30 +24,32 @@ jobs:
           path: Polaris-Obfuscator
 
       - name: Build Polaris
+        working-directory: Polaris-Obfuscator\src
         run: |
-          cd Polaris-Obfuscator/src
-          mkdir build && cd build
-          cmake -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DLLVM_ENABLE_ASSERTIONS=Off \
-            -DLLVM_ENABLE_PROJECTS="clang" \
-            -DLLVM_TARGETS_TO_BUILD="X86" \
-            -DCMAKE_C_COMPILER=clang \
-            -DCMAKE_CXX_COMPILER=clang++ \
-            ../llvm
-          ninja -j $(nproc) clang
+          mkdir build
+          cd build
+          cmake -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DLLVM_ENABLE_ASSERTIONS=Off `
+            -DLLVM_ENABLE_PROJECTS="clang" `
+            -DLLVM_TARGETS_TO_BUILD="X86" `
+            -DCMAKE_C_COMPILER=clang-cl `
+            -DCMAKE_CXX_COMPILER=clang-cl `
+            -DCMAKE_LINKER=lld-link `
+            ..\llvm
+          ninja clang
 
-      - name: Package Polaris Artifact
+      - name: Package Artifact
         run: |
-          mkdir -p Polaris-toolchain/bin
-          cp Polaris-Obfuscator/src/build/bin/clang      Polaris-toolchain/bin/
-          cp Polaris-Obfuscator/src/build/bin/clang++    Polaris-toolchain/bin/
-          cp Polaris-Obfuscator/src/build/bin/clang-cl   Polaris-toolchain/bin/
-          tar -czf polaris-toolchain.tar.gz Polaris-toolchain
+          mkdir Polaris-toolchain\bin
+          copy Polaris-Obfuscator\src\build\bin\clang.exe Polaris-toolchain\bin\clang.exe
+          copy Polaris-Obfuscator\src\build\bin\clang++.exe Polaris-toolchain\bin\clang++.exe
+          copy Polaris-Obfuscator\src\build\bin\clang-cl.exe Polaris-toolchain\bin\clang-cl.exe
+          7z a polaris-toolchain.zip Polaris-toolchain
 
-      - name: Upload Polaris Artifact
+      - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: polaris-toolchain
-          path: polaris-toolchain.tar.gz
+          name: polaris-toolchain-win64
+          path: polaris-toolchain.zip
           if-no-files-found: error
