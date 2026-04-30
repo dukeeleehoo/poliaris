@@ -11,16 +11,14 @@ jobs:
     steps:
       - name: Install Build Tools and LLVM
         run: |
+          # 安装 Ninja 和 CMake
           choco install ninja cmake -y --no-progress
+          # 下载并安装 LLVM 16.0.6 官方发行版
           curl -L -o "${{ runner.temp }}\LLVM.exe" "https://github.com/llvm/llvm-project/releases/download/llvmorg-${{ env.LLVM_VERSION }}/LLVM-${{ env.LLVM_VERSION }}-win64.exe"
           Start-Process -Wait -FilePath "${{ runner.temp }}\LLVM.exe" -ArgumentList "/S","/D=C:\Program Files\LLVM"
+          # 将 LLVM 的 bin 目录追加到 GITHUB_PATH（非临时环境变量的永久修改）
           echo "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
         shell: powershell
-
-      - name: Setup MSVC Developer Command Prompt
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
 
       - name: Checkout Polaris Source
         uses: actions/checkout@v4
@@ -38,9 +36,10 @@ jobs:
             -DLLVM_ENABLE_ASSERTIONS=Off `
             -DLLVM_ENABLE_PROJECTS="clang;lld" `
             -DLLVM_TARGETS_TO_BUILD="X86" `
-            -DCMAKE_C_COMPILER=clang-cl `
-            -DCMAKE_CXX_COMPILER=clang-cl `
+            -DCMAKE_C_COMPILER=clang `
+            -DCMAKE_CXX_COMPILER=clang++ `
             -DCMAKE_LINKER=lld-link `
+            -DCMAKE_SYSTEM_NAME=Windows `
             ..\llvm
           ninja clang lld
 
